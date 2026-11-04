@@ -462,7 +462,10 @@ local function LeaveDisplayModeIfNeeded()
 	end
 end
 
+local restoreTeleportAfterRestriction = false
 local function ApplySuppressedPanelState()
+	-- Remember before hiding the tab: the tab library may select a fallback on hide.
+	if IsTeleportDisplayModeActive() then restoreTeleportAfterRestriction = true end
 	SetCombatScrolling(false)
 	SetButtonsInteractable(false)
 	SetBlockerEnabled(true)
@@ -488,8 +491,11 @@ local function ApplyUnsuppressedPanelState()
 		tabButton._astralgatePendingVisible = nil
 	end
 
-	local modeActive = IsTeleportDisplayModeActive()
 	if tabButton then SafeSetVisible(tabButton, true) end
+	if restoreTeleportAfterRestriction and not (InCombatLockdown and InCombatLockdown()) then
+		restoreTeleportAfterRestriction = not SetTeleportDisplayMode()
+	end
+	local modeActive = IsTeleportDisplayModeActive()
 	if tabButton and tabButton.SetChecked then tabButton:SetChecked(modeActive and true or false) end
 	if panel then SafeSetVisible(panel, modeActive and true or false) end
 end
@@ -1100,6 +1106,10 @@ end
 -- 地图页签由 LibWorldMapTabs 接入，不修改暴雪任务页签的数据结构。
 local function EnsureTab()
 	if tabButton then return tabButton end
+	-- A deliberate selection while restricted takes precedence over automatic restoration.
+	for _, button in ipairs(QuestMapFrame.TabButtons or {}) do
+		button:HookScript("OnMouseDown", function() restoreTeleportAfterRestriction = false end)
+	end
 	f.tabLib = f.tabLib or LibStub("LibWorldMapTabs", true)
 	if not f.tabLib then return nil end
 
